@@ -1,0 +1,929 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Crear proyecto
+        run: |
+          mkdir -p $(dirname app/build.gradle.kts)
+          cat > app/build.gradle.kts <<'EOF_0'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.bot.cuadrados"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.bot.cuadrados"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          EOF_0
+          mkdir -p $(dirname app/src/main/AndroidManifest.xml)
+          cat > app/src/main/AndroidManifest.xml <<'EOF_1'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <application
+                  android:allowBackup="false"
+                  android:label="Bot Cuadrados"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <activity android:name=".PracticeActivity" android:exported="false" />
+                  <service
+                      android:name=".CaptureService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaProjection" />
+                  <service
+                      android:name=".BotService"
+                      android:exported="true"
+                      android:label="Bot Cuadrados"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_config" />
+                  </service>
+              </application>
+          </manifest>
+          EOF_1
+          mkdir -p $(dirname app/src/main/assets/templates.txt)
+          cat > app/src/main/assets/templates.txt <<'EOF_2'
+          1:0000000000000005899900000000000029999999000000000000599999990000000000005999999900000000000059999999000000000000255369990000000000000000699900000000000000006999000000000000000069990000000000000000699969259559800000006999922939672000000069999009093960000000699983293832900000006999692595598000000069990000000000000000699900000000000000006999000000000000000069990000000000000000699900000000000000006999
+          1:0000000000000005999900000000000029999999000000000000599999990000000000005999999900000000000059999999000000000000255369990000000000000000699900000000000000006999000000000000000069990000000000000000699969259559800000006999922938672000000069999009093960000000699983293835900000006999692595598000000069990000000000000000699900000000000000006999000000000000000069990000000000000000699900000000000000006999
+          1:0000000000000035899600000000000028999998000000000000599999990000000000005999999900000000000059859999000000000000020099990000000000000000999900000000000000009999000000000000000099990000000000000000999900000000000000009999000000000000000099990000000000000000999900000000000000009999000000000000000099992205225205300000999936966889586000009999369009095930000089986593393933900000000092595597298000000000
+          1:0000005557999999000000007999999999990000000099999999999900000000999999999999000000009999999999990000000055500099999900000000000000999999000000000000009999990000000000000099999900000000000000999999000000000000009999990000000000000099999900000000000000999999000000000000009999990000000000000099999900000000000000999999000000000000009999990000000000000099999900000000000000999999000000000000009999990000
+          2:0000002559755000000000025999999999970000005999999999999992000599999999999999950007999999555999999920599999700000799999505999990000000999995055555200000009999950000000000000799999200000000000059999990000000000009999999000000000002999999950000000002799999950000000000599999970000000002799999992000000000799999999955555555059999999999999999990599999999999999999905999999999999999999059999999999999999990
+          2:0000005559955500000000055999999999952000007999999999999972000599999999999999950009999999997999999950599999700000799999507999990000000999995055555200000009999950000000000000999999200000000000059999950000000000009999995000000000005999999720000000005799999750000000005799999950000000002799999952000000002799999999555555555059999999999999999990599999999999999999905999999999999999999059999999999999999970
+          2:0000027999999950000000029999999999997000000999999999999999000299999999999999997029999995555559999992599999500000059999959999970000000099999559999000000000999995000000000000059999950000000000025999997000000000007999999500000000002999999920000000000999999990000000000599999997200000000279999995500000000299999999755555555559999999999999999999599999999999999999995999999999999999999959999999999999999999
+          2:0000055799995500000000059999999999972000027999999999999992000599999999999999950009999999555799999950599999200000299999509999990000000999995025555200000029999950000000000000999999000000000000099999950000000000059999995000000000005999999720000000005999999550000000025999999750000000005999999970000000002799999999999999997059999999999999999990599999999999999999905999999999999999999027999555555559975570
+          3:0000025999997550000000079999999999995000009999999999999999000599999999999999990009999997555599999950599999200000299999502555550000000999992000000000000279999700000000299999999972000000005999999999500000000059999999999000000000299999999999000000000000002999999099999200000005999990999997000000079999907999999755559999995009999999999999999900079999999999999997000029999999999999500000005579999995500000
+          3:0000025999999752000000059999999999999200007999999999999999200599999999999999999007999997555559999990299999700000059999922555550000000599999000000000000059999970000000099999999997000000000999999999900000000009999999999900000000059999999999700000000000000299999579999200000000999997799999200000029999955999999755557999999509999999999999999990029999999999999999200025999999999999520000000557999995500000
+          3:0000059999999552000000279999999999997000029999999999999997000999999999999999990029999995202599999950599999000000299999502555520000000999992000000000002579999700000000599999999970000000005999999999500000000059999999999500000000255557999999200000000000002999997099999500000007999990999997200000299999707999999755579999995009999999999999999900029999999999999995000027999999999997200000000259999755000000
+          3:0000557999999555000000279999999999995000029999999999999997000999999999999999990059999995002599999920599999000000299999502555520000002999990000000000002599999700000000599999999950000000005999999999000000000059999999999000000000255559999999200000000000002999995099999200000009999990999997200000299999707999999555579999995009999999999999999900079999999999999992000027999999999999200000000555799955000000
+          4:0000000000599559500000000000299999999000000000009999999990000000000599999999900000000059999999999000000005999999999990000000599999209999900000059999900099999000000799992000999990000079999500009999900005999970000099999000299999755505999995009999999999999999999099999999999999999995999999999999999999999999999999999999999500000000000799999000000000000000999990000000000000009999900000000000000099997000
+          4:0000000000799999900000000000079999999000000000005999999990000000000279999999900000000027999999999000000005799997999990000000099999259999900000009999950599999000000799999005999990000079999920059999900002999992000599999000299999500005999990009999999999999999999999999999999999999999999999999999999999999999999999999999999955555555555799999555000000000005999990000000000000059999900000000000000599999000
+          4:0000000000799999900000000000079999999000000000005999999990000000000299999999900000000027999999999000000005799997999990000000599999259999900000009999950599999000000999997005999990000099999700059999900007999992000599999000599999500005999990009999999999999999999999999999999999999999999999999999999999999999999999999999999955555555555799999555000000000005999990000000000000059999900000000000000599999000
+          4:0000000000999999900000000000599999999000000000059999999990000000000799999999900000000079999999999000000007999997999990000000799999209999900000009999900099999000000799995000999990000079999500009999900007999950000099999000599999500007999992009999999999999999999599999999999999999997999999999999999999957999999999999999999500000000000599999500000000000000999990000000000000009999900000000000000099995000
+          5:0009999999999999990000599999999999999900005999999999999999000059999999999999990000799995555555555200009999500000000000000099995005555200000000999977999999992000029999999999999995000599999999999999990005999999500099999990059999720000079999900000000000000599999005555500000005999990099999720000299999900799999975579999997005999999999999999900007999999999999997000002999999999999500000000057999975500000
+          5:0079999999999999920000999999999999999500059999999999999995000599999999999999950005999955555555555200059999000000000000000999970025555000000009999759999999952000099999999999999992005999999999999999990059999999000599999950599997200000299999700000000000000799999055555200000005999990999997200000599999905999999755579999992009999999999999999900059999999999999992000029999999999995200000000579999975000000
+          5:0079999999999999950000999999999999999500029999999999999997000599999999999999950005999955555555555200059999000000000000000599990005552000000009999559999999950000099999999999999992000999999999999999990059999995000599999950299999200000299999900000000000000599999055555200000005999990799999200000299999905999999755579999995009999999999999999900029999999999999992000025999999999999200000000579999975000000
+          5:0079999999999999950000999999999999999900009999999999999999000099999999999999990005999955555555555200059999000000000000000599990000555200000009999959999999952000099999999999999995000999999999999999990009999999000099999950099999200000299999900000000000000599999055555200000005999990799999200000299999902999999755579999995009999999999999999900029999999999999995000025999999999999200000000559999995000000
+          6:0000005599999520000000005999999999975000002999999999999997000099999999999999995007999997500057999990299999500000007999955999970000000000000059999500559999720000999995299999999995009999909999999999995099999999999999999990999999995505579999957999995000000099999759999920000000999999299999700000009999950799999755007799999200999999999999999990002999999999999999200000799999999999920000000057999999520000
+          6:0000005799999952000000007999999999997000002799999999999999200099999999999999999007999997200005999995299999200000002999955999970000000000000079999200257999952000999992279999999997009999959999999999999099999999999999999997999999975000059999997999995000000029999959999700000000099999299999700000002999990799999720000599999702999999999999999992002999999999999999200002799999999999920000000057999999520000
+          6:0000025799999520000000005999999999975000005999999999999997000099999999999999995007999997500059999990299999200000027999905999970000000000000099999500559999550000999992599999999995009999959999999999995099999999999999999990999999995552579999959999995000000099999559999920000000999997299999700000029999950799999755025999999200999999999999999990005999999999999999200000799999999999920000000259999997500000
+          6:0000027999999750000000057999999999995000007999999999999999200599999999999999995007999997200027999990299999200000005555525999970000000000000099999502559999950000999992599999999997009999959999999999995099999999999999999990999999975000279999957999992000000099999759999900000000999995099999700000029999950599999955555999999200999999999999999950002999999999999999200000599999999999520000000055599975500000
+          7:0000000006999999999900000000069999999999000000000699999999990000000006999999999900000000035555569998000000000000000299950000000000000005999200000000000000069960000000000000000999500000000000000059990069298296000000899600926588830000039995006053639500000699900085658357000009998000692982960000399950000000000000006999200000000000000089960000000000000003999300000000000000069990000000000000000899500000
+          7:5999999999999999992099999999999999999990999999999999999999909999999999999999999099999999999999999990000000000000999999200000000000099999970000000000005999999500000000000099999990000000000005999995000000000000299999920000000000009999995000000000000099999900000000000029999995000000000000999999700000000000059999992000000000002999999500000000000059999990000000000002999999200000000000079999970000000000
+          7:9999999999999999995099999999999999999990999999999999999999909999999999999999999079999999999999999970000000000000999999500000000000099999970000000000005999999500000000000279999950000000000005999997000000000000299999920000000000007999995000000000000999999900000000000029999995000000000000999999900000000000079999990000000000000999999900000000000099999950000000000002999999200000000000059999950000000000
+          7:9999999999999999997099999999999999999990999999999999999999909999999999999999999055555555555999999970000000000005999999200000000000099999970000000000005999999000000000000099999950000000000007999995000000000000299999700000000000009999992000000000000999999500000000000059999992000000000002999999700000000000079999952000000000005999999000000000000099999990000000000005999999000000000000079999920000000000
+          8:0000005579995500000000059999999999999200029999999999999999500799999999999999999209999999500099999995099999500000009999990999995000000099999709999972200005999992029999999999999999500009999999999999990000599999999999999950099999997555999999957999995200000259999999999950000000099999999999500000000999995999999500000999999959999999999999999999079999999999999999900059999999999999970000000559999997550000
+          8:0000055559755550200000279999999999997200029999999999999999200999999999999999999059999999955999999995599999500000029999955999990000000099999529999990000027999990029999999999999999500059999999999999950000999999999999999950279999999999999999727999995550055799999599999900000000599999999999000000005999999999997555555799999759999999999999999995299999999999999999950299999999999999992000025999999999952000
+          8:0000255599995552000000279999999999995200029999999999999997000999999999999999995059999997555599999990599997000000029999905999950000000099999009999970000027999950029999999999999999000009999999999999900000999999999999999900079999999999999999505999975200005599999099999500000000799997999995000000007999959999995555555799999259999999999999999990299999999999999999900279999999999999970000027999999999950000
+          8:0000555799997555500000599999999999999500059999999999999999700999999999999999999029999999555579999995599999500000029999995999995000000299999509999995000029999990009999999999999999200009999999999999950000999999999999999990079999999999999999927999997200002599999999999520000000099999999995500000005999997999999555555799999959999999999999999999099999999999999999920079999999999999990000025999999999952000
+          9:0000025999970000000000299999999999900000079999999999999920002999999999999999920099999950000599999900999995000000599999009999950000002999995099999500000029999990999999520255999999905999999999999999999007999999999999999990005999999997559999900002555555500599999000550000000027999950099995000000599999000999999000059999990009999999999999999000009999999999999900000002999999999990000000000057999700000000
+          9:0000059999997200000000599999999999950000059999999999999992005999999999999999990059999975555579999950799999000000279999909999990000000599999299999900000027999997599999755555999999995999999999999999999905999999999999999999007999999999955999990000599999520059999900000000000000999992279997000000079999902999999500079999992005999999999999999900027999999999999992000025999999999975000000000555799755200000
+          9:0000059999999500000000299999999999950000059999999999999992005999999999999999990059999975555579999950799999000000279999909999990000000599999279999900000027999997599999555555799999995999999999999999999905999999999999999999007999999999955999990000599999520059999900000000000000999990299999000000079999900999999500579999992005999999999999999900027999999999999995000025999999999975500000000555999555200000
+          9:0000599999999720000000599999999999970000059999999999999990002799999999999999970059999955000279999970799999000000079999909999990000000599999599999900000005999999599999700002799999995999999999999999999905999999999999999999007999999999705999990000099999000059999500000055500000799992255555000000059999902999995500027999997005999999999999999900059999999999999995000025999999999999500000000599999997200000
+          EOF_2
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/Bot.kt)
+          cat > app/src/main/java/com/bot/cuadrados/Bot.kt <<'EOF_3'
+          package com.bot.cuadrados
+
+          import android.os.SystemClock
+          import kotlin.math.abs
+
+          object Bot {
+              @Volatile var running = false
+              @Volatile var stop = false
+
+              private fun now() = SystemClock.uptimeMillis()
+
+              private fun same(a: List<Box>, b: List<Box>): Boolean {
+                  if (a.size != b.size) return false
+                  for (p in a) {
+                      var ok = false
+                      for (q in b) if (abs(p.cx - q.cx) <= 2.5f && abs(p.cy - q.cy) <= 2.5f) { ok = true; break }
+                      if (!ok) return false
+                  }
+                  return true
+              }
+
+              fun start(svc: BotService, say: (String) -> Unit) {
+                  if (running) return
+                  running = true
+                  stop = false
+                  Thread {
+                      var msg: String
+                      try { msg = go(svc) } catch (e: Exception) { msg = "Error: " + e.message }
+                      running = false
+                      say(msg)
+                  }.start()
+              }
+
+              private fun go(svc: BotService): String {
+                  val t0 = now()
+                  var seq: IntArray? = null
+                  while (seq == null && now() - t0 < 4000 && !stop) {
+                      val f = Shared.frame
+                      if (f != null) seq = Vision.readSeq(f)
+                      if (seq == null) Thread.sleep(30)
+                  }
+                  if (seq == null) return "No veo la secuencia ni el tablero"
+                  val fast = Shared.fast
+                  var idx = 0
+                  var lastTap = 0L
+                  var lastF: Frame? = null
+                  var lastTiles: List<Box> = emptyList()
+                  var preTap: List<Box> = emptyList()
+                  var moved = true
+                  val tStart = now()
+                  val deadline = tStart + 20000
+                  while (idx < seq.size && now() < deadline && !stop) {
+                      val f = Shared.frame
+                      if (f == null) { Thread.sleep(2); continue }
+                      val tn = now()
+                      if (lastTap != 0L && f.time <= lastTap + 40 && tn - lastTap < 400) { Thread.sleep(2); continue }
+                      val settled: Boolean
+                      if (f !== lastF) {
+                          val tl = Vision.tiles(f)
+                          if (!same(tl, preTap)) moved = true
+                          settled = tl.size == 9 && lastTiles.size == 9 && same(tl, lastTiles)
+                          lastF = f
+                          lastTiles = tl
+                      } else {
+                          settled = lastTiles.size == 9 && tn - f.time >= 80
+                      }
+                      if (lastTap != 0L && tn - lastTap > 500) moved = true
+                      if (!settled || !moved) { Thread.sleep(2); continue }
+
+                      val tl = lastTiles
+                      val feats = tl.map { Vision.feat(f, it) }
+                      fun pick(d: Int): Int {
+                          var bi = -1
+                          var bs = 1e9f
+                          for (i in tl.indices) {
+                              val ft = feats[i] ?: continue
+                              val s = Vision.dist(ft, d)
+                              if (s < bs) { bs = s; bi = i }
+                          }
+                          return bi
+                      }
+                      val a = pick(seq[idx])
+                      if (a < 0) { Thread.sleep(2); continue }
+                      svc.tap(tl[a].cx * f.scale, tl[a].cy * f.scale)
+                      idx++
+                      if (fast && idx < seq.size) {
+                          val b = pick(seq[idx])
+                          if (b >= 0 && b != a) {
+                              svc.tap(tl[b].cx * f.scale, tl[b].cy * f.scale)
+                              idx++
+                          }
+                      }
+                      preTap = tl
+                      moved = false
+                      lastTap = now()
+                  }
+                  return if (idx >= seq.size) "Hecho: ${seq.size} toques en ${now() - tStart} ms"
+                  else "Parado en el toque $idx de ${seq.size}"
+              }
+          }
+          EOF_3
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/BotService.kt)
+          cat > app/src/main/java/com/bot/cuadrados/BotService.kt <<'EOF_4'
+          package com.bot.cuadrados
+
+          import android.accessibilityservice.AccessibilityService
+          import android.accessibilityservice.GestureDescription
+          import android.graphics.Color
+          import android.graphics.Path
+          import android.graphics.PixelFormat
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Gravity
+          import android.view.WindowManager
+          import android.view.accessibility.AccessibilityEvent
+          import android.widget.Button
+          import android.widget.Toast
+          import java.util.concurrent.CountDownLatch
+          import java.util.concurrent.TimeUnit
+
+          class BotService : AccessibilityService() {
+              private var btn: Button? = null
+              private var wm: WindowManager? = null
+              private val ui = Handler(Looper.getMainLooper())
+
+              override fun onServiceConnected() {
+                  Shared.botService = this
+                  Vision.init(this)
+                  val w = getSystemService(WindowManager::class.java)
+                  wm = w
+                  val d = resources.displayMetrics.density
+                  val b = Button(this)
+                  b.text = "▶"
+                  b.textSize = 20f
+                  b.setTextColor(Color.WHITE)
+                  b.setBackgroundColor(0xCC555555.toInt())
+                  b.setOnClickListener {
+                      if (Bot.running) {
+                          Bot.stop = true
+                      } else if (!Shared.captureOn) {
+                          Toast.makeText(this, "Primero inicia la captura en la app", Toast.LENGTH_LONG).show()
+                      } else {
+                          b.text = "■"
+                          Bot.start(this) { msg ->
+                              ui.post {
+                                  b.text = "▶"
+                                  Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                              }
+                          }
+                      }
+                  }
+                  val lp = WindowManager.LayoutParams(
+                      (56 * d).toInt(), (56 * d).toInt(),
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                      PixelFormat.TRANSLUCENT
+                  )
+                  lp.gravity = Gravity.BOTTOM or Gravity.END
+                  lp.y = (24 * d).toInt()
+                  lp.x = (8 * d).toInt()
+                  w.addView(b, lp)
+                  btn = b
+              }
+
+              fun tap(x: Float, y: Float) {
+                  val p = Path()
+                  p.moveTo(x, y)
+                  val g = GestureDescription.Builder()
+                      .addStroke(GestureDescription.StrokeDescription(p, 0, 8)).build()
+                  val latch = CountDownLatch(1)
+                  val ok = dispatchGesture(g, object : GestureResultCallback() {
+                      override fun onCompleted(gd: GestureDescription?) { latch.countDown() }
+                      override fun onCancelled(gd: GestureDescription?) { latch.countDown() }
+                  }, null)
+                  if (ok) latch.await(250, TimeUnit.MILLISECONDS)
+              }
+
+              override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  Shared.botService = null
+                  try { btn?.let { wm?.removeView(it) } } catch (e: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF_4
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/CaptureService.kt)
+          cat > app/src/main/java/com/bot/cuadrados/CaptureService.kt <<'EOF_5'
+          package com.bot.cuadrados
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.graphics.PixelFormat
+          import android.hardware.display.DisplayManager
+          import android.hardware.display.VirtualDisplay
+          import android.media.ImageReader
+          import android.media.projection.MediaProjection
+          import android.media.projection.MediaProjectionManager
+          import android.os.Build
+          import android.os.Handler
+          import android.os.HandlerThread
+          import android.os.IBinder
+          import android.os.SystemClock
+          import android.util.DisplayMetrics
+          import android.view.WindowManager
+
+          class CaptureService : Service() {
+              private var projection: MediaProjection? = null
+              private var reader: ImageReader? = null
+              private var vd: VirtualDisplay? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val nm = getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(NotificationChannel("cap", "Captura", NotificationManager.IMPORTANCE_LOW))
+                  val n = Notification.Builder(this, "cap")
+                      .setContentTitle("Bot Cuadrados: captura activa")
+                      .setSmallIcon(android.R.drawable.ic_menu_camera).build()
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                  } else {
+                      startForeground(1, n)
+                  }
+                  val code = intent?.getIntExtra("code", 0) ?: 0
+                  @Suppress("DEPRECATION")
+                  val data = intent?.getParcelableExtra<Intent>("data")
+                  if (data == null) { stopSelf(); return START_NOT_STICKY }
+
+                  val mpm = getSystemService(MediaProjectionManager::class.java)
+                  val proj = mpm.getMediaProjection(code, data)
+                  projection = proj
+                  val thread = HandlerThread("cap")
+                  thread.start()
+                  val handler = Handler(thread.looper)
+                  proj.registerCallback(object : MediaProjection.Callback() {
+                      override fun onStop() { Shared.captureOn = false }
+                  }, handler)
+
+                  val dm = DisplayMetrics()
+                  @Suppress("DEPRECATION")
+                  (getSystemService(WindowManager::class.java)).defaultDisplay.getRealMetrics(dm)
+                  val sw = dm.widthPixels
+                  val sh = dm.heightPixels
+                  val scale = if (sw > 576) 576f / sw else 1f
+                  val w = (sw * scale).toInt()
+                  val h = (sh * scale).toInt()
+                  val rd = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+                  reader = rd
+                  rd.setOnImageAvailableListener({ r ->
+                      val img = r.acquireLatestImage()
+                      if (img != null) {
+                          try {
+                              val pl = img.planes[0]
+                              val buf = pl.buffer
+                              val rs = pl.rowStride
+                              val px = IntArray(w * h)
+                              val row = ByteArray(rs)
+                              for (y in 0 until h) {
+                                  buf.position(y * rs)
+                                  val cnt = minOf(rs, buf.remaining())
+                                  buf.get(row, 0, cnt)
+                                  val base = y * w
+                                  for (x in 0 until w) {
+                                      val i = x * 4
+                                      px[base + x] = ((row[i].toInt() and 255) shl 16) or
+                                          ((row[i + 1].toInt() and 255) shl 8) or
+                                          (row[i + 2].toInt() and 255)
+                                  }
+                              }
+                              Shared.frame = Frame(w, h, px, sw.toFloat() / w, SystemClock.uptimeMillis())
+                          } finally {
+                              img.close()
+                          }
+                      }
+                  }, handler)
+                  vd = proj.createVirtualDisplay(
+                      "cap", w, h, dm.densityDpi,
+                      DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, rd.surface, null, handler
+                  )
+                  Shared.captureOn = true
+                  return START_NOT_STICKY
+              }
+
+              override fun onDestroy() {
+                  Shared.captureOn = false
+                  vd?.release()
+                  reader?.close()
+                  projection?.stop()
+                  super.onDestroy()
+              }
+          }
+          EOF_5
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/MainActivity.kt)
+          cat > app/src/main/java/com/bot/cuadrados/MainActivity.kt <<'EOF_6'
+          package com.bot.cuadrados
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.Intent
+          import android.media.projection.MediaProjectionManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              private lateinit var status: TextView
+
+              override fun onCreate(s: Bundle?) {
+                  super.onCreate(s)
+                  if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+                  val l = LinearLayout(this)
+                  l.orientation = LinearLayout.VERTICAL
+                  l.setPadding(40, 80, 40, 40)
+                  status = TextView(this)
+                  status.textSize = 16f
+                  l.addView(status)
+                  fun add(t: String, a: () -> Unit): Button {
+                      val b = Button(this)
+                      b.text = t
+                      b.setOnClickListener { a() }
+                      l.addView(b)
+                      return b
+                  }
+                  add("1) Activar accesibilidad (Bot Cuadrados)") {
+                      startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                  }
+                  add("2) Iniciar captura de pantalla") {
+                      val m = getSystemService(MediaProjectionManager::class.java)
+                      startActivityForResult(m.createScreenCaptureIntent(), 1)
+                  }
+                  add("3) Abrir juego de práctica") {
+                      startActivity(Intent(this, PracticeActivity::class.java))
+                  }
+                  val fb = add("") {}
+                  fun fastText() = "Modo rápido (doble toque): " + if (Shared.fast) "SÍ" else "NO"
+                  fb.text = fastText()
+                  fb.setOnClickListener { Shared.fast = !Shared.fast; fb.text = fastText() }
+                  val info = TextView(this)
+                  info.text = "\nCuando estés en el juego, pulsa el botón ▶ gris de abajo a la derecha."
+                  l.addView(info)
+                  val sv = ScrollView(this)
+                  sv.addView(l)
+                  setContentView(sv)
+              }
+
+              override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+                  super.onActivityResult(req, res, data)
+                  if (req == 1 && res == RESULT_OK && data != null) {
+                      val i = Intent(this, CaptureService::class.java)
+                      i.putExtra("code", res)
+                      i.putExtra("data", data)
+                      startForegroundService(i)
+                  }
+                  status.postDelayed({ refresh() }, 800)
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  refresh()
+              }
+
+              private fun refresh() {
+                  status.text = "Accesibilidad: " + (if (Shared.botService != null) "✅ activa" else "❌ sin activar") +
+                      "\nCaptura: " + (if (Shared.captureOn) "✅ activa" else "❌ sin iniciar")
+              }
+          }
+          EOF_6
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/PracticeActivity.kt)
+          cat > app/src/main/java/com/bot/cuadrados/PracticeActivity.kt <<'EOF_7'
+          package com.bot.cuadrados
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.view.WindowManager
+
+          class PracticeActivity : Activity() {
+              override fun onCreate(s: Bundle?) {
+                  super.onCreate(s)
+                  Vision.init(this)
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                  setContentView(PracticeView(this))
+              }
+          }
+          EOF_7
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/PracticeView.kt)
+          cat > app/src/main/java/com/bot/cuadrados/PracticeView.kt <<'EOF_8'
+          package com.bot.cuadrados
+
+          import android.content.Context
+          import android.graphics.Bitmap
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.PorterDuff
+          import android.graphics.PorterDuffColorFilter
+          import android.graphics.RectF
+          import android.graphics.Typeface
+          import android.os.SystemClock
+          import android.view.MotionEvent
+          import android.view.View
+          import java.util.Locale
+          import java.util.Random
+
+          class PracticeView(c: Context) : View(c) {
+              private val rnd = Random()
+              private val pal = intArrayOf(
+                  0xFFE53935.toInt(), 0xFF1E88E5.toInt(), 0xFF43A047.toInt(), 0xFFFBC02D.toInt(), 0xFF8E24AA.toInt(),
+                  0xFFFB8C00.toInt(), 0xFF00ACC1.toInt(), 0xFFD81B60.toInt(), 0xFF039BE5.toInt()
+              )
+              private val seq = IntArray(8)
+              private var idx = 0
+              private var t0 = 0L
+              private var t1 = 0L
+              private val dig = IntArray(9)
+              private val from = IntArray(9)
+              private val to = IntArray(9)
+              private val col = IntArray(9)
+              private var anim = 0L
+              private val dur = 260L
+              private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+              private val gp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+              private val glyphs = HashMap<Int, Bitmap>()
+              private var ts = 0f
+              private var gap = 0f
+              private var gx0 = 0f
+              private var gy0 = 0f
+
+              init { reset() }
+
+              private fun reset() {
+                  for (i in seq.indices) seq[i] = 1 + rnd.nextInt(9)
+                  val d = (1..9).shuffled()
+                  val cs = pal.toList().shuffled()
+                  for (t in 0 until 9) { dig[t] = d[t]; from[t] = t; to[t] = t; col[t] = cs[t] }
+                  idx = 0; t0 = 0; t1 = 0; anim = 0
+              }
+
+              private fun layout() {
+                  ts = width * 0.212f
+                  gap = width * 0.031f
+                  gx0 = (width - 3 * ts - 2 * gap) / 2
+                  gy0 = height * 0.457f
+              }
+
+              private fun slotX(s: Int) = gx0 + (s % 3) * (ts + gap)
+              private fun slotY(s: Int) = gy0 + (s / 3) * (ts + gap)
+
+              private fun ease(now: Long): Float {
+                  if (anim == 0L) return 1f
+                  val pr = minOf(1f, (now - anim) / dur.toFloat())
+                  return pr * pr * (3 - 2 * pr)
+              }
+
+              private fun tileRect(t: Int, e: Float): RectF {
+                  val x = slotX(from[t]) + (slotX(to[t]) - slotX(from[t])) * e
+                  val y = slotY(from[t]) + (slotY(to[t]) - slotY(from[t])) * e
+                  return RectF(x, y, x + ts, y + ts)
+              }
+
+              private fun glyph(d: Int): Bitmap? {
+                  glyphs[d]?.let { return it }
+                  val tm = Vision.tmpl.firstOrNull { it.first == d }?.second ?: return null
+                  val n = Vision.N
+                  val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+                  val px = IntArray(n * n) { ((tm[it] * 255).toInt().coerceIn(0, 255) shl 24) or 0xFFFFFF }
+                  bmp.setPixels(px, 0, n, 0, 0, n, n)
+                  glyphs[d] = bmp
+                  return bmp
+              }
+
+              private fun drawDigit(cv: Canvas, d: Int, cx: Float, cy: Float, dh: Float, color: Int) {
+                  val g = glyph(d)
+                  if (g != null) {
+                      gp.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+                      cv.drawBitmap(g, null, RectF(cx - dh / 2, cy - dh / 2, cx + dh / 2, cy + dh / 2), gp)
+                  } else {
+                      p.color = color
+                      p.textSize = dh * 1.3f
+                      p.textAlign = Paint.Align.CENTER
+                      p.typeface = Typeface.DEFAULT_BOLD
+                      cv.drawText(d.toString(), cx, cy + dh * 0.45f, p)
+                  }
+              }
+
+              override fun onDraw(cv: Canvas) {
+                  layout()
+                  val now = SystemClock.uptimeMillis()
+                  cv.drawColor(0xFF191E2C.toInt())
+                  val el = if (t0 == 0L) 0L else (if (t1 != 0L) t1 else now) - t0
+                  p.color = Color.WHITE
+                  p.textAlign = Paint.Align.CENTER
+                  p.typeface = Typeface.DEFAULT_BOLD
+                  p.textSize = width * 0.14f
+                  cv.drawText(String.format(Locale.US, "%.1fs", el / 1000f), width / 2f, height * 0.17f, p)
+
+                  val n = seq.size
+                  val cg = width * 0.018f
+                  val cw = (width * 0.96f - (n - 1) * cg) / n
+                  val cy0 = height * 0.228f
+                  for (i in 0 until n) {
+                      val x = width * 0.02f + i * (cw + cg)
+                      val bg: Int
+                      val fg: Int
+                      if (i < idx) { bg = 0xFF2BB673.toInt(); fg = Color.WHITE }
+                      else if (i == idx && t1 == 0L) { bg = 0xFFFFE23D.toInt(); fg = 0xFF222222.toInt() }
+                      else { bg = 0xFF3A3F4B.toInt(); fg = 0xFFB5B9C0.toInt() }
+                      p.color = bg
+                      cv.drawRoundRect(RectF(x, cy0, x + cw, cy0 + cw), cw * 0.2f, cw * 0.2f, p)
+                      drawDigit(cv, seq[i], x + cw / 2, cy0 + cw / 2, cw * 0.5f, fg)
+                  }
+
+                  val e = ease(now)
+                  for (t in 0 until 9) {
+                      val r = tileRect(t, e)
+                      p.color = col[t]
+                      cv.drawRoundRect(r, ts * 0.18f, ts * 0.18f, p)
+                      drawDigit(cv, dig[t], r.centerX(), r.centerY(), ts * 0.42f, Color.WHITE)
+                  }
+                  if (t1 != 0L) {
+                      p.color = Color.WHITE
+                      p.textSize = width * 0.05f
+                      cv.drawText("Toca para reiniciar", width / 2f, height * 0.93f, p)
+                  }
+                  postInvalidateOnAnimation()
+              }
+
+              override fun onTouchEvent(ev: MotionEvent): Boolean {
+                  if (ev.actionMasked != MotionEvent.ACTION_DOWN) return true
+                  if (t1 != 0L) { reset(); invalidate(); return true }
+                  val now = SystemClock.uptimeMillis()
+                  val e = ease(now)
+                  for (t in 8 downTo 0) {
+                      if (tileRect(t, e).contains(ev.x, ev.y)) {
+                          if (dig[t] == seq[idx]) hit(now)
+                          break
+                      }
+                  }
+                  return true
+              }
+
+              private fun hit(now: Long) {
+                  if (idx == 0) t0 = now
+                  idx++
+                  if (idx >= seq.size) { t1 = now; return }
+                  val next = seq[idx]
+                  for (t in 0 until 9) from[t] = to[t]
+                  val others = (0 until 9).filter { dig[it] != next }
+                  val slots = others.map { to[it] }
+                  var sh: List<Int>
+                  do { sh = slots.shuffled() } while (slots.indices.any { slots[it] == sh[it] })
+                  for (i in others.indices) to[others[i]] = sh[i]
+                  anim = now
+              }
+          }
+          EOF_8
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/Shared.kt)
+          cat > app/src/main/java/com/bot/cuadrados/Shared.kt <<'EOF_9'
+          package com.bot.cuadrados
+
+          class Frame(val w: Int, val h: Int, val px: IntArray, val scale: Float, val time: Long)
+
+          object Shared {
+              @Volatile var frame: Frame? = null
+              @Volatile var captureOn = false
+              @Volatile var fast = false
+              @Volatile var botService: BotService? = null
+          }
+          EOF_9
+          mkdir -p $(dirname app/src/main/java/com/bot/cuadrados/Vision.kt)
+          cat > app/src/main/java/com/bot/cuadrados/Vision.kt <<'EOF_10'
+          package com.bot.cuadrados
+
+          import android.content.Context
+          import kotlin.math.abs
+          import kotlin.math.max
+          import kotlin.math.min
+          import kotlin.math.roundToInt
+
+          class Box(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
+              val w get() = x1 - x0
+              val h get() = y1 - y0
+              val cx get() = (x0 + x1) / 2f
+              val cy get() = (y0 + y1) / 2f
+          }
+
+          object Vision {
+              const val N = 20
+              val tmpl = ArrayList<Pair<Int, FloatArray>>()
+
+              fun init(c: Context) {
+                  if (tmpl.isNotEmpty()) return
+                  c.assets.open("templates.txt").bufferedReader().useLines { ls ->
+                      for (l in ls) {
+                          val p = l.trim().split(":")
+                          if (p.size == 2 && p[1].length == N * N) {
+                              val s = p[1]
+                              tmpl.add(p[0].toInt() to FloatArray(N * N) { (s[it] - '0') / 9f })
+                          }
+                      }
+                  }
+              }
+
+              private fun comps(m: BooleanArray, w: Int, h: Int, ya: Int, yb: Int, minW: Int, minH: Int): List<Box> {
+                  val out = ArrayList<Box>()
+                  val st = IntArray(w * h)
+                  for (sy in ya until yb) for (sx in 0 until w) {
+                      val s = sy * w + sx
+                      if (!m[s]) continue
+                      var sp = 0
+                      st[sp++] = s
+                      m[s] = false
+                      var x0 = sx; var x1 = sx; var y0 = sy; var y1 = sy; var area = 0
+                      while (sp > 0) {
+                          val p = st[--sp]
+                          val x = p % w
+                          val y = p / w
+                          area++
+                          if (x < x0) x0 = x
+                          if (x > x1) x1 = x
+                          if (y < y0) y0 = y
+                          if (y > y1) y1 = y
+                          if (x > 0 && m[p - 1]) { m[p - 1] = false; st[sp++] = p - 1 }
+                          if (x < w - 1 && m[p + 1]) { m[p + 1] = false; st[sp++] = p + 1 }
+                          if (y > ya && m[p - w]) { m[p - w] = false; st[sp++] = p - w }
+                          if (y < yb - 1 && m[p + w]) { m[p + w] = false; st[sp++] = p + w }
+                      }
+                      val bw = x1 - x0 + 1
+                      val bh = y1 - y0 + 1
+                      if (bw >= minW && bh >= minH && area > 0.5 * bw * bh) out.add(Box(x0, y0, x1 + 1, y1 + 1))
+                  }
+                  return out
+              }
+
+              fun tiles(f: Frame): List<Box> {
+                  val w = f.w; val h = f.h; val px = f.px
+                  val m = BooleanArray(w * h)
+                  val ya = (h * 0.3).toInt()
+                  val yb = (h * 0.93).toInt()
+                  for (y in ya until yb) for (x in 0 until w) {
+                      val c = px[y * w + x]
+                      val r = (c shr 16) and 255
+                      val g = (c shr 8) and 255
+                      val b = c and 255
+                      if (max(r, max(g, b)) - min(r, min(g, b)) > 70) m[y * w + x] = true
+                  }
+                  val k = (w * 0.1).toInt()
+                  return comps(m, w, h, ya, yb, k, k).sortedWith(compareBy({ it.y0 / (w / 8) }, { it.x0 }))
+              }
+
+              private fun dif(a: Int, b: Int): Int =
+                  abs(((a shr 16) and 255) - ((b shr 16) and 255)) +
+                      abs(((a shr 8) and 255) - ((b shr 8) and 255)) +
+                      abs((a and 255) - (b and 255))
+
+              fun chips(f: Frame, tl: List<Box>): List<Box> {
+                  if (tl.isEmpty()) return emptyList()
+                  val w = f.w; val h = f.h; val px = f.px
+                  val th = tl.map { it.h }.sorted()[tl.size / 2]
+                  val top = tl.minOf { it.y0 }
+                  val ya = (h * 0.1).toInt()
+                  val yb = (top - 0.05 * h).toInt()
+                  if (yb <= ya) return emptyList()
+                  val bgc = px[((ya + yb) / 2) * w + (w - 4)]
+                  val m = BooleanArray(w * h)
+                  for (y in ya until yb) for (x in 0 until w) if (dif(px[y * w + x], bgc) > 40) m[y * w + x] = true
+                  val mn = (th * 0.3).toInt()
+                  val cs = comps(m, w, h, ya, yb, mn, mn).filter {
+                      val r = it.w.toFloat() / it.h
+                      r > 0.8f && r < 1.25f && it.h < th * 0.7f
+                  }
+                  if (cs.isEmpty()) return emptyList()
+                  val cy = cs.maxOf { it.cy }
+                  return cs.filter { abs(it.cy - cy) < 0.026f * w }.sortedBy { it.x0 }
+              }
+
+              fun feat(f: Frame, b: Box): FloatArray? {
+                  val px = f.px; val w = f.w
+                  val ix = (b.w * 0.12f).toInt(); val iy = (b.h * 0.12f).toInt()
+                  val x0 = b.x0 + ix; val x1 = b.x1 - ix; val y0 = b.y0 + iy; val y1 = b.y1 - iy
+                  if (x1 <= x0 || y1 <= y0) return null
+                  val hr = IntArray(256); val hg = IntArray(256); val hb = IntArray(256)
+                  for (y in y0 until y1) for (x in x0 until x1) {
+                      val c = px[y * w + x]
+                      hr[(c shr 16) and 255]++; hg[(c shr 8) and 255]++; hb[c and 255]++
+                  }
+                  val n = (x1 - x0) * (y1 - y0)
+                  fun med(hh: IntArray): Int { var s = 0; for (i in 0..255) { s += hh[i]; if (s * 2 >= n) return i }; return 0 }
+                  val bgc = (med(hr) shl 16) or (med(hg) shl 8) or med(hb)
+                  var mnx = Int.MAX_VALUE; var mxx = -1; var mny = Int.MAX_VALUE; var mxy = -1; var cnt = 0
+                  for (y in y0 until y1) for (x in x0 until x1) {
+                      if (dif(px[y * w + x], bgc) > 150) {
+                          cnt++
+                          if (x < mnx) mnx = x
+                          if (x > mxx) mxx = x
+                          if (y < mny) mny = y
+                          if (y > mxy) mxy = y
+                      }
+                  }
+                  if (cnt < 20) return null
+                  val ww = mxx - mnx + 1
+                  val hh = mxy - mny + 1
+                  val nw = max(1, min(N, (ww * N / hh.toFloat()).roundToInt()))
+                  val out = FloatArray(N * N)
+                  val off = (N - nw) / 2
+                  for (oy in 0 until N) for (ox in 0 until nw) {
+                      val sy0 = oy * hh / N
+                      val sy1 = max(sy0 + 1, (oy + 1) * hh / N)
+                      val sx0 = ox * ww / nw
+                      val sx1 = max(sx0 + 1, (ox + 1) * ww / nw)
+                      var s = 0; var c = 0
+                      for (yy in sy0 until sy1) for (xx in sx0 until sx1) {
+                          c++
+                          if (dif(px[(mny + yy) * w + mnx + xx], bgc) > 150) s++
+                      }
+                      out[oy * N + off + ox] = s / c.toFloat()
+                  }
+                  return out
+              }
+
+              fun dist(f: FloatArray, d: Int): Float {
+                  var best = 1e9f
+                  for ((t, v) in tmpl) {
+                      if (t != d) continue
+                      var s = 0f
+                      for (i in f.indices) { val q = f[i] - v[i]; s += q * q }
+                      if (s < best) best = s
+                  }
+                  return best
+              }
+
+              fun digit(f: FloatArray): Int {
+                  var bd = 0; var bs = 1e9f
+                  for ((t, v) in tmpl) {
+                      var s = 0f
+                      for (i in f.indices) { val q = f[i] - v[i]; s += q * q }
+                      if (s < bs) { bs = s; bd = t }
+                  }
+                  return bd
+              }
+
+              fun readSeq(f: Frame): IntArray? {
+                  val tl = tiles(f)
+                  if (tl.size != 9) return null
+                  val cs = chips(f, tl)
+                  if (cs.size < 3) return null
+                  val out = IntArray(cs.size)
+                  for (i in cs.indices) {
+                      val ft = feat(f, cs[i]) ?: return null
+                      out[i] = digit(ft)
+                  }
+                  return out
+              }
+          }
+          EOF_10
+          mkdir -p $(dirname app/src/main/res/values/strings.xml)
+          cat > app/src/main/res/values/strings.xml <<'EOF_11'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="desc">Permite que el bot toque la pantalla por ti.</string>
+          </resources>
+          EOF_11
+          mkdir -p $(dirname app/src/main/res/xml/accessibility_config.xml)
+          cat > app/src/main/res/xml/accessibility_config.xml <<'EOF_12'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:canPerformGestures="true"
+              android:description="@string/desc"
+              android:notificationTimeout="100" />
+          EOF_12
+          mkdir -p $(dirname build.gradle.kts)
+          cat > build.gradle.kts <<'EOF_13'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF_13
+          mkdir -p $(dirname gradle.properties)
+          cat > gradle.properties <<'EOF_14'
+          org.gradle.jvmargs=-Xmx2g
+          EOF_14
+          mkdir -p $(dirname settings.gradle.kts)
+          cat > settings.gradle.kts <<'EOF_15'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "BotCuadrados"
+          include(":app")
+          EOF_15
+      - name: Compilar
+        run: gradle assembleDebug --no-daemon
+      - name: Publicar APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Bot Cuadrados ${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
